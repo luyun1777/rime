@@ -511,21 +511,19 @@ local function build_number_candidates(text)
   return candidates
 end
 
-local function get_number_trigger(env)
-  if env.number_trigger ~= nil then
-    return env.number_trigger
-  end
-
+---@param env Env
+M.init = function(env)
   local pattern = env.engine.schema.config:get_string('recognizer/patterns/number')
+  ---@diagnostic disable-next-line: inject-field
   env.number_trigger = pattern and pattern:sub(2, 2) or 'R'
-  return env.number_trigger
 end
 
 ---@param input string
 ---@param seg Segment
 ---@param env Env
-M.number_conversion = function(input, seg, env)
-  local trigger = get_number_trigger(env)
+M.func = function(input, seg, env)
+  ---@diagnostic disable-next-line: undefined-field
+  local trigger = env.number_trigger
   if trigger == '' or input:sub(1, 1) ~= trigger then
     return
   end
