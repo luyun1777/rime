@@ -535,8 +535,9 @@ M.func = function(input, env)
   for cand in input:iter() do
     if on then
       local suffix = match_charsets(cache, cand.text)
-      local comment = cand.comment or ''
-      cand:get_genuine().comment = (comment ~= '' and comment .. ' ' or '') .. suffix
+      local genuine = cand:get_genuine()
+      local comment = genuine.comment or ''
+      genuine.comment = (comment ~= '' and comment .. ' ' or '') .. suffix
     end
     yield(cand)
   end

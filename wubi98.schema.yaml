@@ -59,7 +59,7 @@ engine:
     - ascii_composer # 处理英文模式及中英文切换
     - recognizer # 与 matcher 搭配，处理符合特定规则的输入码，如网址、反查等 tags
     - key_binder # 在特定条件下将按键绑定到其他按键，如重定义逗号、句号为候选翻页、开关快捷键等
-    - lua_processor@*select_character #  以词定字 `[`、`]`
+    - lua_processor@*select_character_processor #  以词定字 `[`、`]`
     - speller # 拼写处理器，接受字符按键，编辑输入
     - punctuator # 符号处理器，将单个字符按键直接映射为标点符号或文字
     - selector # 选字处理器，处理数字选字键〔可以换成别的哦〕、上、下候选定位、换页
@@ -78,13 +78,13 @@ engine:
     - lua_translator@*date_translator # 日期、时间
     - lua_translator@*shijian_translator #农历、日期、节气、节日、时间、周、问候模板等等
     - lua_translator@*calculator_translator # 简易计算器
-    - lua_translator@*super_calculator # 超级计算器，Lua内查看高级用法
+    - lua_translator@*super_calculator_translator # 超级计算器，Lua内查看高级用法
     - lua_translator@*unicode_conversion*T # 通过输入大写U引导，并输入Unicode编码获得汉字输出
     - lua_translator@*number_translator # 数字、金额大写，通过输入大写R1234获得候选输出
     - history_translator@historyZ # `z` 键显示上次输入的候选项
   filters:
     - lua_filter@*core8105_filter # 自定义字集过滤lua
-    - lua_filter@*single_char_first_filter # 保证单字在先
+    - lua_filter@*single_char_first_filter # 单字在先（非严格、具体查看lua代码）
     - lua_filter@*reverse_lookup_filter # 依地球拼音为单字加上带音调的拼音注释
     # - simplifier
     - simplifier@simplification # 简体 -> 繁體
@@ -92,7 +92,7 @@ engine:
     - simplifier@pinyin # 拼音滤镜
     - simplifier@chaifen # 拆分滤镜
     - simplifier@emoji_cn # 表情滤镜
-    - lua_filter@*single_char_only # 只出单字
+    - lua_filter@*single_char_only_filter # 只出单字
     - lua_filter@*unicode_display_filter # 显示16进制的 Unicode 编码
     - lua_filter@*charset_comment_filter # 给字符加上所属 Unicode 的分区注释
     - uniquifier # 过滤重复的候候字
@@ -152,6 +152,7 @@ key_binder:
     - { accept: "Control+Shift+U", toggle: udpf_switch, when: composing } # PC Unicode编码开关
     - { accept: "Control+h", toggle: charset_filter, when: composing } # PC 自定字集开关
     - { accept: "Control+j", toggle: chaifen, when: composing } # PC 拆分滤镜开关
+
 recognizer:
   import_preset: default
 

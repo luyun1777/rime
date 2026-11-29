@@ -8,7 +8,7 @@ local utf8_codes = utf8.codes
 ---@param text string
 ---@return string
 local function ucode(text)
-  if not text or #text < 1 then
+  if not text or text == '' then
     return ''
   end
   local parts = {}
@@ -24,7 +24,9 @@ M.func = function(input, env)
   local on = env.engine.context:get_option('udpf_switch')
   for cand in input:iter() do
     if on then
-      cand:get_genuine().comment = cand.comment .. ucode(cand.text)
+      local genuine = cand:get_genuine()
+      local comment = genuine.comment or ''
+      genuine.comment = (comment ~= '' and comment .. ' ' or '') .. ucode(cand.text)
     end
     yield(cand)
   end

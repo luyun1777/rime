@@ -1683,12 +1683,8 @@ local function LunarDate2Date(Gregorian, isLeap)
 end
 -- ===== 农历转换核心结束 =====
 
-local format_Time = function()
-  if os.date('%p') == 'AM' then
-    return '上午'
-  else
-    return '下午'
-  end
+local format_Time = function(timestamp)
+  return tonumber(os.date('%H', timestamp)) < 12 and '上午' or '下午'
 end
 
 local function CnDate_translator(y)
@@ -2782,7 +2778,7 @@ local function translator(input, seg, env)
     local candidates = {
       { os.date('%H:%M'), '〔时间〕' },
       { os.date('%H:%M:%S'), '〔时间〕' },
-      { format_Time() .. os.date('%I:%M', now_ts), '〔时间〕' },
+      { format_Time(now_ts) .. os.date('%I:%M', now_ts), '〔时间〕' },
       { string.format('%d点%d分', now.hour, now.min), '〔时间〕' },
       { string.format('%d时%d分%d秒', now.hour, now.min, now.sec), '〔时间〕' },
       { sichen, '〔时间〕' },

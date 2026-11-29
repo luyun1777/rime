@@ -1,5 +1,7 @@
 -- reverse_lookup_filter: 依地球拼音为候选项加上带调拼音的注释
 
+local M = {}
+
 local function xform_py(input)
   if input == '' then
     return ''
@@ -37,15 +39,17 @@ local function xform_py(input)
   return input
 end
 
-local function reverse_lookup_filter(input, env)
+M.func = function(input, env)
   for cand in input:iter() do
-    cand:get_genuine().comment = cand.comment .. ' ' .. xform_py(env.pydb:lookup(cand.text))
+    local genuine = cand:get_genuine()
+    local comment = genuine.comment or ''
+    genuine.comment = (comment ~= '' and comment .. ' ' or '') .. xform_py(env.pydb:lookup(cand.text))
     yield(cand)
   end
 end
 
-local function init(env)
+M.init = function(env)
   env.pydb = ReverseDb('build/terra_pinyin.reverse.bin')
 end
 
-return { init = init, func = reverse_lookup_filter }
+return M
