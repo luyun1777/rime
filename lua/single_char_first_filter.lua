@@ -1,57 +1,87 @@
---- 将候选字顺序改为：单字->二字-> 三字->四字->其他，对魔法字符引导的候选不处理
---- 采用局部窗口排序，兼顾递增与输入跟手
+--- 对候选项的顺序重排：
+---     - 单字 -> 二字-> ··· -> LENGTH 字 -> (> LENGTH) 字
+---     - 只保证局部窗口中长度<=LENGTH的有序，非全局有序
+---     - 当 LENGTH <= 1 或 LIMIT <= 1 时，单字严格在先，多字词按原序透传
+---     - 对特殊字符引导的候选不重排: 大写字母 `/`
 
 local M = {}
 
 local utf8_len = utf8.len
-local LIMIT = 128 -- 仅对前 `LIMIT` 个候选词进行严格排序，超出部分直接透传
+
+local LIMIT = 128 -- 窗口容量
+local LENGTH = 4 -- 窗口中词的最大有序长度
 
 ---@param input Translation
 ---@param env Env
 M.func = function(input, env)
   local text = env.engine.context.input
-  -- 魔法字符（大写字母 / 符号引导）下的候选多为字母、符号或特殊内容，故直接透传。
+  -- 特殊字符（大写字母 / 符号）引导，由其他lua脚本处理，直接透传
   -- 注意：如果大写字母在方案中有正常用途，建议改为精确匹配，如 '^[NRU/]'
   if text:match('^[%u/]') then
     for cand in input:iter() do
       yield(cand)
     end
-    return -- 透传完毕后直接返回，避免执行后续逻辑
+    return
   end
 
-  local rest, lens = {}, {} -- 使用紧凑数组存储非单字，避免索引空洞
-  local rest_count, total_count = 0, 0
-
-  for cand in input:iter() do -- 第一遍：单字直接出，其余收进 rest，长度记入 lens
-    total_count = total_count + 1
-    if total_count > LIMIT then
-      yield(cand) -- 超出窗口的候选词，直接透传，保持原有顺序，打破阻塞
-    else
-      local len = utf8_len(cand.text) or 1 -- 非法 UTF-8 按单字处理
+  if LENGTH <= 1 or LIMIT <= 1 then
+    local t = {} -- 多字词缓存表
+    for cand in input:iter() do
+      local len = utf8_len(cand.text) or 1
       if len == 1 then
         yield(cand)
       else
-        rest_count = rest_count + 1
-        rest[rest_count] = cand
-        lens[rest_count] = len
+        t[#t + 1] = cand
+      end
+    end
+
+    for _, cand in ipairs(t) do
+      yield(cand)
+    end
+    return
+  end
+
+  local buffer = {} -- 窗口中词的缓存
+  local count = 0 -- 窗口中词的数量
+
+  local function flush_and_reset()
+    for len = 2, LENGTH + 1 do
+      local bucket = buffer[len]
+      if bucket then
+        local length = #bucket
+        for i = 1, length do
+          yield(bucket[i])
+        end
+        buffer[len] = nil -- 断开引用，GC 回收，下窗口按需重建
       end
     end
   end
 
-  for want = 2, 4 do -- 后四遍：读取，按 2、3、4字词、其他 顺序吐出（仅处理窗口内的数据）
-    for i = 1, rest_count do
-      if lens[i] == want then
-        yield(rest[i])
+  for cand in input:iter() do
+    local len = utf8_len(cand.text) or 1 -- 非法 UTF-8 按单字处理
+
+    if len == 1 then
+      yield(cand)
+    else
+      if count >= LIMIT then
+        flush_and_reset()
+        count = 0
       end
+
+      local bucket_idx = (len > LENGTH) and (LENGTH + 1) or len
+      local bucket = buffer[bucket_idx]
+
+      if not bucket then
+        bucket = {}
+        buffer[bucket_idx] = bucket
+      end
+
+      bucket[#bucket + 1] = cand
+      count = count + 1
     end
   end
 
-  for i = 1, rest_count do -- 处理窗口内长度大于 4，  异常字符已按单字处理
-    local len = lens[i]
-    if len > 4 then
-      yield(rest[i])
-    end
-  end
+  flush_and_reset()
 end
 
 return M
