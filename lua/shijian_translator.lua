@@ -3,11 +3,28 @@
 ------writing by 98wubi Group-------
 -----万象新增节日候选,格式化问候语,重写农历倒计
 
+local abs = math.abs
+local cos = math.cos
+local floor = math.floor
+local fmod = math.fmod
+local PI = math.pi
+local sin = math.sin
+
+local format = string.format
+local sub = string.sub
+
+local concat = table.concat
+local insert = table.insert
+local sort = table.sort
+
+local tonumber = tonumber
+local type = type
+
 --角度变换
-local rad = 180 * 3600 / math.pi -- 每弧度的角秒数
-local RAD = 180 / math.pi -- 每弧度的角度数
+local rad = 180 * 3600 / PI -- 每弧度的角秒数
+local RAD = 180 / PI -- 每弧度的角度数
 local function int2(v) -- 取整数部分
-  v = math.floor(v)
+  v = floor(v)
   if v < 0 then
     return v + 1
   else
@@ -16,9 +33,9 @@ local function int2(v) -- 取整数部分
 end
 
 local function rad2mrad(v) -- 对超过0-2PI的角度转为0-2PI
-  v = math.fmod(v, 2 * math.pi)
+  v = fmod(v, 2 * PI)
   if v < 0 then
-    return v + 2 * math.pi
+    return v + 2 * PI
   else
     return v
   end
@@ -36,20 +53,20 @@ local function rad2str(d, tim) -- 将弧度转为字串
     s = '-'
   end
   if tim ~= 0 then
-    d = d * 12 / math.pi
+    d = d * 12 / PI
     w1 = 'h '
     w2 = 'm '
     w3 = 's '
   else
-    d = d * 180 / math.pi
+    d = d * 180 / PI
   end
-  local a = math.floor(d)
+  local a = floor(d)
   d = (d - a) * 60
-  local b = math.floor(d)
+  local b = floor(d)
   d = (d - b) * 60
-  local c = math.floor(d)
+  local c = floor(d)
   d = (d - c) * 100
-  d = math.floor(d + 0.5)
+  d = floor(d + 0.5)
   if d >= 100 then
     d = d - 100
     c = c + 1
@@ -66,14 +83,14 @@ local function rad2str(d, tim) -- 将弧度转为字串
   b = '0' + b
   c = '0' + c
   d = '0' + d
-  local alen = string.len(a)
-  local blen = string.len(b)
-  local clen = string.len(c)
-  local dlen = string.len(d)
-  s = s .. string.sub(a, alen - 3, alen) + w1
-  s = s .. string.sub(b, blen - 2, blen) + w2
-  s = s .. string.sub(c, clen - 2, clen) + '.'
-  s = s .. string.sub(d, dlen - 2, dlen) + w3
+  local alen = #a
+  local blen = #b
+  local clen = #c
+  local dlen = #d
+  s = s .. sub(a, alen - 3, alen) + w1
+  s = s .. sub(b, blen - 2, blen) + w2
+  s = s .. sub(c, clen - 2, clen) + '.'
+  s = s .. sub(d, dlen - 2, dlen) + w3
   return s
 end
 
@@ -96,9 +113,9 @@ local JDate = { -- 日期元件
     0.32, -0.183, 0.0173, 1900, -2.3, 2.06, 0.169, -0.0135, 1920, 21.2, 1.69, -0.304, 0.0167, 1940, 24.2, 1.22, -0.064,
     0.0031, 1960, 33.2, 0.51, 0.231, -0.0109, 1980, 51.0, 1.29, -0.026, 0.0032, 2000, 64.7, -1.66, 5.224, -0.2905, 2150,
     279.4, 732.95, 429.579, 0.0158, 6000 },
-  deltatT = function(JDate, y) -- 计算世界时与原子时之差,传入年
+  deltatT = function(self, y) -- 计算世界时与原子时之差,传入年
     local i
-    local d = JDate.dts
+    local d = self.dts
     for x = 1, 100, 5 do
       if y < d[x + 5] or x == 96 then
         i = x
@@ -111,32 +128,32 @@ local JDate = { -- 日期元件
     local t3 = t2 * t1
     return d[i + 1] + d[i + 2] * t1 + d[i + 3] * t2 + d[i + 4] * t3
   end,
-  deltatT2 = function(JDate, jd) -- 传入儒略日(J2000起算),计算UTC与原子时的差(单位:日)
-    return JDate:deltatT(jd / 365.2425 + 2000) / 86400.0
+  deltatT2 = function(self, jd) -- 传入儒略日(J2000起算),计算UTC与原子时的差(单位:日)
+    return self:deltatT(jd / 365.2425 + 2000) / 86400.0
   end,
-  toJD = function(JDate, UTC) -- 公历转儒略日,UTC=1表示原日期是UTC
-    local y = JDate.Y
-    local m = JDate.M
+  toJD = function(self, UTC) -- 公历转儒略日,UTC=1表示原日期是UTC
+    local y = self.Y
+    local m = self.M
     local n = 0 -- 取出年月
     if m <= 2 then
       m = m + 12
       y = y - 1
     end
-    if JDate.Y * 372 + JDate.M * 31 + JDate.D >= 588829 then -- 判断是否为格里高利历日1582*372+10*31+15
+    if self.Y * 372 + self.M * 31 + self.D >= 588829 then -- 判断是否为格里高利历日1582*372+10*31+15
       n = int2(y / 100)
       n = 2 - n + int2(n / 4) -- 加百年闰
     end
     n = n + int2(365.2500001 * (y + 4716)) -- 加上年引起的偏移日数
-    n = n + int2(30.6 * (m + 1)) + JDate.D -- 加上月引起的偏移日数及日偏移数
-    n = n + ((JDate.s / 60 + JDate.m) / 60 + JDate.h) / 24 - 1524.5
+    n = n + int2(30.6 * (m + 1)) + self.D -- 加上月引起的偏移日数及日偏移数
+    n = n + ((self.s / 60 + self.m) / 60 + self.h) / 24 - 1524.5
     if UTC == 1 then
-      return n + JDate.deltatT2(n - J2000)
+      return n + self.deltatT2(n - J2000)
     end
     return n
   end,
-  setFromJD = function(JDate, jd, UTC) -- 儒略日数转公历,UTC=1表示目标公历是UTC
+  setFromJD = function(self, jd, UTC) -- 儒略日数转公历,UTC=1表示目标公历是UTC
     if UTC == 1 then
-      jd = jd - JDate:deltatT2(jd - J2000)
+      jd = jd - self:deltatT2(jd - J2000)
     end
     jd = jd + 0.5
     local A = int2(jd)
@@ -146,44 +163,44 @@ local JDate = { -- 日期元件
       A = A + 1 + D - int2(D / 4)
     end
     A = A + 1524 -- 向前移4年零2个月
-    JDate.Y = int2((A - 122.1) / 365.25) -- 年
-    D = A - int2(365.25 * JDate.Y) -- 去除整年日数后余下日数
-    JDate.M = int2(D / 30.6001) -- 月数
-    JDate.D = D - int2(JDate.M * 30.6001) -- 去除整月日数后余下日数
-    JDate.Y = JDate.Y - 4716
-    JDate.M = JDate.M - 1
-    if JDate.M > 12 then
-      JDate.M = JDate.M - 12
+    self.Y = int2((A - 122.1) / 365.25) -- 年
+    D = A - int2(365.25 * self.Y) -- 去除整年日数后余下日数
+    self.M = int2(D / 30.6001) -- 月数
+    self.D = D - int2(self.M * 30.6001) -- 去除整月日数后余下日数
+    self.Y = self.Y - 4716
+    self.M = self.M - 1
+    if self.M > 12 then
+      self.M = self.M - 12
     end
-    if JDate.M <= 2 then
-      JDate.Y = JDate.Y + 1
+    if self.M <= 2 then
+      self.Y = self.Y + 1
     end
     -- 日的小数转为时分秒
     F = F * 24
-    JDate.h = int2(F)
-    F = F - JDate.h
+    self.h = int2(F)
+    F = F - self.h
     F = F * 60
-    JDate.m = int2(F)
-    F = F - JDate.m
+    self.m = int2(F)
+    F = F - self.m
     F = F * 60
-    JDate.s = F
+    self.s = F
   end,
 
-  setFromStr = function(JDate, s) -- 设置时间,参数例:'20000101 120000'或'20000101'
-    JDate.Y = string.sub(s, 1, 4)
-    JDate.M = string.sub(s, 5, 6)
-    JDate.D = string.sub(s, 7, 8)
-    JDate.h = string.sub(s, 10, 11)
-    JDate.m = string.sub(s, 12, 13)
-    JDate.s = string.sub(s, 14, 18)
+  setFromStr = function(self, s) -- 设置时间,参数例:'20000101 120000'或'20000101'
+    self.Y = sub(s, 1, 4)
+    self.M = sub(s, 5, 6)
+    self.D = sub(s, 7, 8)
+    self.h = sub(s, 10, 11)
+    self.m = sub(s, 12, 13)
+    self.s = sub(s, 14, 18)
   end,
-  toStr = function(JDate) -- 日期转为串
-    local Y = '     ' .. JDate.Y
-    local M = '0' .. JDate.M
-    local D = '0' .. JDate.D
-    local h = JDate.h
-    local m = JDate.m
-    local s = math.floor(JDate.s + 0.5)
+  toStr = function(self) -- 日期转为串
+    local Y = '     ' .. self.Y
+    local M = '0' .. self.M
+    local D = '0' .. self.D
+    local h = self.h
+    local m = self.m
+    local s = floor(self.s + 0.5)
     if s >= 60 then
       s = s - 60
       m = m + 1
@@ -195,29 +212,29 @@ local JDate = { -- 日期元件
     h = '0' .. h
     m = '0' .. m
     s = '0' .. s
-    local Ylen = string.len(Y)
-    local Mlen = string.len(M)
-    local Dlen = string.len(D)
-    local hlen = string.len(h)
-    local mlen = string.len(m)
-    local slen = string.len(s)
-    Y = string.sub(Y, Ylen - 4, Ylen)
-    M = string.sub(M, Mlen - 1, Mlen)
-    D = string.sub(D, Dlen - 1, Dlen)
-    h = string.sub(h, hlen - 1, hlen)
-    m = string.sub(m, mlen - 1, mlen)
-    s = string.sub(s, slen - 1, slen)
+    local Ylen = #Y
+    local Mlen = #M
+    local Dlen = #D
+    local hlen = #h
+    local mlen = #m
+    local slen = #s
+    Y = sub(Y, Ylen - 4, Ylen)
+    M = sub(M, Mlen - 1, Mlen)
+    D = sub(D, Dlen - 1, Dlen)
+    h = sub(h, hlen - 1, hlen)
+    m = sub(m, mlen - 1, mlen)
+    s = sub(s, slen - 1, slen)
     return Y .. '-' .. M .. '-' .. D .. ' ' .. h .. ':' .. m .. ':' .. s
   end,
 
-  JQ = function(JDate) -- 输出节气日期的秒数
+  JQ = function(self) -- 输出节气日期的秒数
     local t = {}
-    t.year = JDate.Y
-    t.month = JDate.M
-    t.day = JDate.D
-    t.hour = JDate.h
-    t.min = JDate.m
-    t.sec = math.floor(JDate.s + 0.5)
+    t.year = self.Y
+    t.month = self.M
+    t.day = self.D
+    t.hour = self.h
+    t.min = self.m
+    t.sec = floor(self.s + 0.5)
     if t.sec >= 60 then
       t.sec = t.sec - 60
       t.min = t.min + 1
@@ -229,42 +246,42 @@ local JDate = { -- 日期元件
     return os.time(t)
   end,
 
-  Dint_dec = function(JDate, jd, shiqu, int_dec) -- 算出:jd转到当地UTC后,UTC日数的整数部分或小数部分
+  Dint_dec = function(self, jd, shiqu, int_dec) -- 算出:jd转到当地UTC后,UTC日数的整数部分或小数部分
     -- 基于J2000力学时jd的起算点是12:00:00时,所以跳日时刻发生在12:00:00,这与日历计算发生矛盾
     -- 把jd改正为00:00:00起算,这样儒略日的跳日动作就与日期的跳日同步
     -- 改正方法为jd=jd+0.5-deltatT+shiqu/24
     -- 把儒略日的起点移动-0.5(即前移12小时)
     -- 式中shiqu是时区,北京的起算点是-8小时,shiqu取8
-    local u = jd + 0.5 - JDate.deltatT2(jd) + shiqu / 24
+    local u = jd + 0.5 - self.deltatT2(jd) + shiqu / 24
     if int_dec ~= 0 then
-      return math.floor(u) -- 返回整数部分
+      return floor(u) -- 返回整数部分
     else
-      return u - math.floor(u) -- 返回小数部分
+      return u - floor(u) -- 返回小数部分
     end
   end,
 
-  d1_d2 = function(JDate, d1, d2) -- 计算两个日期的相差的天数,输入字串格式日期,如:'20080101'
-    local Y = JDate.Y
-    M = JDate.M
-    D = JDate.D
-    local h = JDate.h
-    local m = JDate.m
-    local s = JDate.s -- 备份原来的数据
-    JDate.setFromStr(string.sub(d1, 1, 8) + ' 120000')
-    local jd1 = JDate.toJD(0)
-    JDate.setFromStr(string.sub(d2, 1, 8) + ' 120000')
-    local jd2 = JDate.toJD(0)
+  d1_d2 = function(self, d1, d2) -- 计算两个日期的相差的天数,输入字串格式日期,如:'20080101'
+    local Y = self.Y
+    M = self.M
+    D = self.D
+    local h = self.h
+    local m = self.m
+    local s = self.s -- 备份原来的数据
+    self.setFromStr(sub(d1, 1, 8) + ' 120000')
+    local jd1 = self.toJD(0)
+    self.setFromStr(sub(d2, 1, 8) + ' 120000')
+    local jd2 = self.toJD(0)
 
-    JDate.Y = Y
-    JDate.M = M
-    JDate.D = D
-    JDate.h = h
-    JDate.m = m
-    JDate.s = s -- 还原
+    self.Y = Y
+    self.M = M
+    self.D = D
+    self.h = h
+    self.m = m
+    self.s = s -- 还原
     if jd1 > jd2 then
-      return math.floor(jd1 - jd2 + 0.0001)
+      return floor(jd1 - jd2 + 0.0001)
     else
-      return -Math.floor(jd2 - jd1 + 0.0001)
+      return -floor(jd2 - jd1 + 0.0001)
     end
   end,
 }
@@ -283,10 +300,10 @@ local function HCconv(JW, E) -- 黄赤转换(黄赤坐标旋转)
   -- 黄道赤道坐标变换,赤到黄E取负
   local HJ = rad2mrad(JW[1])
   HW = JW[2]
-  local sinE = math.sin(E)
-  local cosE = math.cos(E)
-  local sinW = cosE * math.sin(HW) + sinE * math.cos(HW) * math.sin(HJ)
-  local J = math.atan2(math.sin(HJ) * cosE - math.tan(HW) * sinE, math.cos(HJ))
+  local sinE = sin(E)
+  local cosE = cos(E)
+  local sinW = cosE * sin(HW) + sinE * cos(HW) * sin(HJ)
+  local J = math.atan2(sin(HJ) * cosE - math.tan(HW) * sinE, cos(HJ))
   JW[1] = rad2mrad(J)
   JW[2] = math.asin(sinW)
 end
@@ -317,8 +334,8 @@ local function addGxc(t, zb) -- 恒星周年光行差计算(黄道坐标中)
   local e = GXC_e[1] + GXC_e[2] * t1 + GXC_e[3] * t2
   local dL = L - zb[1]
   local dP = p - zb[1]
-  zb[1] = zb[1] - (GXC_k * (math.cos(dL) - e * math.cos(dP)) / math.cos(zb[2]))
-  zb[2] = zb[2] - (GXC_k * math.sin(zb[2]) * (math.sin(dL) - e * math.sin(dP)))
+  zb[1] = zb[1] - (GXC_k * (cos(dL) - e * cos(dP)) / cos(zb[2]))
+  zb[2] = zb[2] - (GXC_k * sin(zb[2]) * (sin(dL) - e * sin(dP)))
   zb[1] = rad2mrad(zb[1])
 end
 
@@ -346,8 +363,8 @@ local function nutation(t) -- 计算黄经章动及交角章动
   local t4 = t3 * t1
   for i = 1, #nutB, 9 do
     c = nutB[i] + nutB[i + 1] * t1 + nutB[i + 2] * t2 + nutB[i + 3] * t3 + nutB[i + 4] * t4
-    d.Lon = d.Lon + (nutB[i + 5] + nutB[i + 6] * t / 10) * math.sin(c) -- 黄经章动
-    d.Obl = d.Obl + (nutB[i + 7] + nutB[i + 8] * t / 10) * math.cos(c) -- 交角章动
+    d.Lon = d.Lon + (nutB[i + 5] + nutB[i + 6] * t / 10) * sin(c) -- 黄经章动
+    d.Obl = d.Obl + (nutB[i + 7] + nutB[i + 8] * t / 10) * cos(c) -- 交角章动
   end
   d.Lon = d.Lon / (rad * 10000) -- 黄经章动
   d.Obl = d.Obl / (rad * 10000) -- 交角章动
@@ -358,11 +375,11 @@ local function nutationRaDec(t, zb) -- 本函数计算赤经章动及赤纬章�
   local Ra = zb[1]
   local Dec = zb[2]
   local E = hcjj1(t)
-  local sinE = math.sin(E)
-  local cosE = math.cos(E) -- 计算黄赤交角
+  local sinE = sin(E)
+  local cosE = cos(E) -- 计算黄赤交角
   local d = nutation(t) -- 计算黄经章动及交角章动
-  local cosRa = math.cos(Ra)
-  local sinRa = math.sin(Ra)
+  local cosRa = cos(Ra)
+  local sinRa = sin(Ra)
   local tanDec = math.tan(Dec)
   zb[1] = zb[1] + (cosE + sinE * sinRa * tanDec) * d.Lon - cosRa * tanDec * d.Obl -- 赤经章动
   zb[2] = zb[2] + sinE * cosRa * d.Lon + sinRa * d.Obl -- 赤纬章动
@@ -617,7 +634,7 @@ local EnnT = 0 -- 调用Enn前先设置EnnT时间变量
 local function Enn(F) -- 计算E10,E11,E20等,即:某一组周期项或泊松项算出,计算前先设置EnnT时间
   local v = 0
   for i = 1, #F, 3 do
-    v = v + F[i] * math.cos(F[i + 1] + EnnT * F[i + 2])
+    v = v + F[i] * cos(F[i + 1] + EnnT * F[i + 2])
   end
   return v
 end
@@ -639,7 +656,7 @@ end
 
 local function sunCal2(jd) -- 传回jd时刻太阳的地心视黄经及黄纬
   local sun = earCal(jd)
-  sun[1] = sun[1] + math.pi
+  sun[1] = sun[1] + PI
   sun[2] = -sun[2] -- 计算太阳真位置
   local d = nutation(jd)
   sun[1] = rad2mrad(sun[1] + d.Lon) -- 补章动
@@ -656,7 +673,7 @@ local function Mnn(F) -- 计算M10,M11,M20等,计算前先设置MnnT时间
   local t3 = t2 * t1
   local t4 = t3 * t1
   for i = 1, #F, 6 do
-    v = v + F[i] * math.sin(F[i + 1] + t1 * F[i + 2] + t2 * F[i + 3] + t3 * F[i + 4] + t4 * F[i + 5])
+    v = v + F[i] * sin(F[i + 1] + t1 * F[i + 2] + t2 * F[i + 3] + t3 * F[i + 4] + t4 * F[i + 5])
   end
   return v
 end
@@ -696,7 +713,7 @@ end
 local function jiaoCai(lx, t, jiao)
   -- lx=1时计算t时刻日月角距与jiao的差, lx=0计算t时刻太阳黄经与jiao的差
   local sun = earCal(t) -- 计算太阳真位置(先算出日心坐标中地球的位置)
-  sun[1] = sun[1] + math.pi
+  sun[1] = sun[1] + PI
   sun[2] = -sun[2] -- 转为地心坐标
   addGxc(t, sun) -- 补周年光行差
   if lx == 0 then
@@ -724,26 +741,26 @@ local function jiaoCal(t1, jiao, lx) -- t1是J2000起算儒略日数
   else
     t2 = t2 + 25
   end
-  jiao = jiao * math.pi / 180 -- 待搜索目标角
+  jiao = jiao * PI / 180 -- 待搜索目标角
   -- 利用截弦法计算
   local v1 = jiaoCai(lx, t1, jiao) -- v1,v2为t1,t2时对应的黄经
   local v2 = jiaoCai(lx, t2, jiao)
   if v1 < v2 then
-    v2 = v2 - 2 * math.pi
+    v2 = v2 - 2 * PI
   end -- 减2pi作用是将周期性角度转为连续角度
   local k = 1 -- k是截弦的斜率
   local k2
   for _ = 1, 10 do -- 快速截弦求根,通常截弦三四次就已达所需精度
     k2 = (v2 - v1) / (t2 - t1) -- 算出斜率
-    if math.abs(k2) > 1e-15 then
+    if abs(k2) > 1e-15 then
       k = k2
     end -- 差商可能为零,应排除
     t = t1 - v1 / k
     v = jiaoCai(lx, t, jiao) -- 直线逼近法求根(直线方程的根)
     if v > 1 then
-      v = v - 2 * math.pi
+      v = v - 2 * PI
     end -- 一次逼近后,v1就已接近0,如果很大,则应减1周
-    if math.abs(v) < 1e-8 then
+    if abs(v) < 1e-8 then
       break
     end -- 已达精度
     t1 = t2
@@ -809,7 +826,7 @@ local function get_jieqi_date_map(year)
   end
 
   local result = {}
-  local target_year = string.format('%04d', year)
+  local target_year = format('%04d', year)
   for _, cycle_year in ipairs({ year - 1, year }) do
     for _, record in ipairs(build_jieqi_cycle(cycle_year)) do
       if record.ymd:sub(1, 4) == target_year then
@@ -919,7 +936,7 @@ local function GetNowTimeJq(date)
     end
   end
 
-  table.sort(records, function(a, b)
+  sort(records, function(a, b)
     return a.timestamp < b.timestamp
   end)
 
@@ -953,7 +970,7 @@ function GanZhiLi:calRound(start, offset, round)
   if start > round or start <= 0 then
     return nil
   end -- 参数不对
-  offset = math.floor(math.fmod(start + offset, round))
+  offset = floor(fmod(start + offset, round))
   if offset >= 0 then
     if offset == 0 then
       offset = round
@@ -966,7 +983,7 @@ end
 
 -- 周期循环数
 local function calR2(n, round)
-  local x = math.floor(math.fmod(n, round))
+  local x = floor(fmod(n, round))
   if x == 0 then
     x = round
   end
@@ -1031,7 +1048,7 @@ function GanZhiLi:calGanZhiMonthNum()
   if x == 0 then
     x = 24
   end
-  return math.floor((x + 1) / 2)
+  return floor((x + 1) / 2)
 end
 
 -- 返回年的干支序号，1为甲子。。。
@@ -1095,7 +1112,7 @@ function GanZhiLi:getDayGanZhi()
     min = 0,
     sec = 0,
   })
-  local daydiff = math.floor((self.ttime - jiaziDayTime) / DAYSEC)
+  local daydiff = floor((self.ttime - jiaziDayTime) / DAYSEC)
   return self:calRound(1, daydiff, 60)
 end
 
@@ -1122,7 +1139,7 @@ function GanZhiLi:getHourGanZhi()
     min = 0,
     sec = 0,
   })
-  local shiDiff = math.floor((self.ttime - jiaziShiTime) / SHICHENSEC)
+  local shiDiff = floor((self.ttime - jiaziShiTime) / SHICHENSEC)
   return self:calRound(1, shiDiff, 60)
 end
 
@@ -1245,9 +1262,9 @@ local GetLunarSichen = function(time, t)
   }
   local sj
   if tonumber(t) == 1 then
-    sj = math.floor((time + 1) / 2) + 1
+    sj = floor((time + 1) / 2) + 1
   elseif tonumber(t) == 0 then
-    sj = math.floor((time + 13) / 2) + 1
+    sj = floor((time + 13) / 2) + 1
   end
   if sj > 12 then
     return LunarSichen[sj - 12]
@@ -1261,31 +1278,31 @@ local function Dec2bin(n)
   local t, t1
   local tables = { '' }
   t = tonumber(n)
-  while math.floor(t / 2) >= 1 do
-    t1 = math.fmod(t, 2)
+  while floor(t / 2) >= 1 do
+    t1 = fmod(t, 2)
     if t1 > 0 then
       if #tables > 0 then
-        table.insert(tables, 1, 1)
+        insert(tables, 1, 1)
       else
         tables[1] = 1
       end
     else
       if #tables > 0 then
-        table.insert(tables, 1, 0)
+        insert(tables, 1, 0)
       else
         tables[1] = 0
       end
     end
-    t = math.floor(t / 2)
+    t = floor(t / 2)
     if t == 1 then
       if #tables > 0 then
-        table.insert(tables, 1, 1)
+        insert(tables, 1, 1)
       else
         tables[1] = 1
       end
     end
   end
-  return string.gsub(table.concat(tables), '^[0]+', '')
+  return string.gsub(concat(tables), '^[0]+', '')
 end
 
 -- 2/10/16进制互转
@@ -1296,20 +1313,20 @@ local function system(x, inPuttype, outputtype)
       r = tonumber(tostring(x), 2)
     elseif tonumber(outputtype) == 16 then -- 2进制-->16进制
       r = tostring(x):gsub('.', function(y)
-        return string.format('%02X', string.byte(y))
+        return format('%02X', string.byte(y))
       end)
     end
   elseif tonumber(inPuttype) == 10 then
     if tonumber(outputtype) == 2 then -- 10进制-->2进制
       r = Dec2bin(tonumber(x))
     elseif tonumber(outputtype) == 16 then -- 10进制-->16进制
-      r = string.format('%x', x)
+      r = format('%x', x)
     end
   elseif tonumber(inPuttype) == 16 then
     if tonumber(outputtype) == 2 then -- 16进制-->2进制
       r = Dec2bin(tonumber(tostring(x), 16))
     elseif tonumber(outputtype) == 10 then -- 16进制-->10进制
-      r = tonumber(tostring(x), 16)
+      r = tostring(tonumber(tostring(x), 16))
     end
   end
   return r
@@ -1318,27 +1335,27 @@ end
 -- 农历16进制数据分解
 local function Analyze(Data)
   local rtn1, rtn2, rtn3, rtn4
-  rtn1 = system(string.sub(Data, 1, 3), 16, 2)
-  while string.len(rtn1) < 12 do
+  rtn1 = system(sub(Data, 1, 3), 16, 2)
+  while #rtn1 < 12 do
     rtn1 = '0' .. rtn1
   end
-  rtn2 = string.sub(Data, 4, 4)
-  rtn3 = system(string.sub(Data, 5, 5), 16, 10)
-  rtn4 = system(string.sub(Data, -2, -1), 16, 10)
-  if string.len(rtn4) == 3 then
-    rtn4 = '0' .. system(string.sub(Data, -2, -1), 16, 10)
+  rtn2 = sub(Data, 4, 4)
+  rtn3 = system(sub(Data, 5, 5), 16, 10)
+  rtn4 = system(sub(Data, -2, -1), 16, 10)
+  if #rtn4 == 3 then
+    rtn4 = '0' .. rtn4
   end
   -- string.gsub(rtn1, '^[0]*', '')
   return { rtn1, rtn2, rtn3, rtn4 }
 end
 
 -- 年天数判断
-local function IsLeap(y)
+local function year_days(y)
   local year = tonumber(y)
   if not year then
     return 365
   end
-  if math.fmod(year, 400) == 0 or (math.fmod(year, 4) == 0 and math.fmod(year, 100) ~= 0) then
+  if fmod(year, 400) == 0 or (fmod(year, 4) == 0 and fmod(year, 100) ~= 0) then
     return 366
   end
   return 365
@@ -1393,7 +1410,7 @@ local lunar_year_info_cache = {}
 local GREGORIAN_MONTH_DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
 local function days_in_gregorian_month(year, month)
-  if month == 2 and IsLeap(year) == 366 then
+  if month == 2 and year_days(year) == 366 then
     return 29
   end
   return GREGORIAN_MONTH_DAYS[month]
@@ -1410,10 +1427,10 @@ end
 
 local function gregorian_ordinal(year, month, day)
   local y = year - 1
-  local total = 365 * y + math.floor(y / 4) - math.floor(y / 100) + math.floor(y / 400)
+  local total = 365 * y + floor(y / 4) - floor(y / 100) + floor(y / 400)
   for m = 1, month - 1 do
     total = total + GREGORIAN_MONTH_DAYS[m]
-    if m == 2 and IsLeap(year) == 366 then
+    if m == 2 and year_days(year) == 366 then
       total = total + 1
     end
   end
@@ -1440,7 +1457,7 @@ end
 
 local function add_days_to_gregorian(year, month, day, offset)
   year, month, day = tonumber(year), tonumber(month), tonumber(day)
-  offset = math.floor(tonumber(offset) or 0)
+  offset = floor(tonumber(offset) or 0)
   if not is_valid_gregorian_date(year, month, day) then
     return nil
   end
@@ -1488,15 +1505,15 @@ local function shift_gregorian_ymd(ymd, offset)
   if not ny then
     return nil
   end
-  return string.format('%04d%02d%02d', ny, nm, nd)
+  return format('%04d%02d%02d', ny, nm, nd)
 end
 
 local function format_gregorian_ymd(year, month, day)
-  return string.format('%04d%02d%02d', year, month, day)
+  return format('%04d%02d%02d', year, month, day)
 end
 
 local function format_gregorian_cn(year, month, day)
-  return string.format('%04d年%02d月%02d日', year, month, day)
+  return format('%04d年%02d月%02d日', year, month, day)
 end
 
 local function get_lunar_year_info(year)
@@ -1583,8 +1600,8 @@ local function GregorianToLunarInfo(Gregorian)
     return nil, '无效日期'
   end
   local lunar_day = offset + 1
-  local ganzhi = LUNAR_TIAN_GAN[math.fmod(lunar_year - 4, 10) + 1] .. LUNAR_DI_ZHI[math.fmod(lunar_year - 4, 12) + 1]
-  local zodiac = LUNAR_ZODIAC[math.fmod(lunar_year - 4, 12) + 1]
+  local ganzhi = LUNAR_TIAN_GAN[fmod(lunar_year - 4, 10) + 1] .. LUNAR_DI_ZHI[fmod(lunar_year - 4, 12) + 1]
+  local zodiac = LUNAR_ZODIAC[fmod(lunar_year - 4, 12) + 1]
   local month_name = LUNAR_MONTH_NAMES[selected.month]
   local day_name = LUNAR_DAY_NAMES[lunar_day]
   local display_month = (selected.is_leap and '闰' or '') .. month_name
@@ -1737,7 +1754,7 @@ local function iso_week_number(year, month, day)
   local iso_year = ty
   local jan4_weekday = gregorian_weekday_iso(iso_year, 1, 4)
   local wy, wm, wd = add_days_to_gregorian(iso_year, 1, 4, 4 - jan4_weekday)
-  local week_number = math.floor((gregorian_ordinal(ty, tm, td) - gregorian_ordinal(wy, wm, wd)) / 7) + 1
+  local week_number = floor((gregorian_ordinal(ty, tm, td) - gregorian_ordinal(wy, wm, wd)) / 7) + 1
   return iso_year, week_number
 end
 
@@ -1811,23 +1828,23 @@ local function format_dt(dt, format_str)
   local need_month_full = s:find('B', 1, true) ~= nil
   local need_month_abbr = s:find('b', 1, true) ~= nil
 
-  s = s:gsub('Y', string.format('%04d', dt.year))
-  s = s:gsub('y', string.format('%02d', dt.year % 100))
-  s = s:gsub('m', string.format('%02d', dt.month))
-  s = s:gsub('d', string.format('%02d', dt.day))
+  s = s:gsub('Y', format('%04d', dt.year))
+  s = s:gsub('y', format('%02d', dt.year % 100))
+  s = s:gsub('m', format('%02d', dt.month))
+  s = s:gsub('d', format('%02d', dt.day))
   s = s:gsub('n', tostring(dt.month))
   s = s:gsub('j', tostring(dt.day))
-  s = s:gsub('H', string.format('%02d', dt.hour))
+  s = s:gsub('H', format('%02d', dt.hour))
   s = s:gsub('G', tostring(dt.hour))
-  s = s:gsub('M', string.format('%02d', dt.min))
-  s = s:gsub('S', string.format('%02d', dt.sec))
+  s = s:gsub('M', format('%02d', dt.min))
+  s = s:gsub('S', format('%02d', dt.sec))
 
   if need_h12 then
     local h12 = dt.hour % 12
     if h12 == 0 then
       h12 = 12
     end
-    s = s:gsub('I', string.format('%02d', h12))
+    s = s:gsub('I', format('%02d', h12))
     s = s:gsub('l', tostring(h12))
   end
 
@@ -1991,7 +2008,7 @@ local function QueryLunarInfo(env, date)
     else
       local week_no = os.date('%w', os.time({ year = y, month = m, day = d, hour = parsed.hour }))
       candidates = {
-        { string.format('%d年%d月%d日', y, m, d), '〔日期〕' },
+        { format('%d年%d月%d日', y, m, d), '〔日期〕' },
         { chinese_weekday2(week_no), '〔星期〕' },
         { gregorian_info.text, '〔公历⇉农历〕' },
         { lunarJzl(parsed.ymdh), '〔公历⇉农历〕' },
@@ -2000,10 +2017,10 @@ local function QueryLunarInfo(env, date)
       }
       local human_day, human_week = human_relative_date(y, m, d)
       if human_day then
-        table.insert(candidates, 3, { human_day, '' })
+        insert(candidates, 3, { human_day, '' })
       end
       if human_week then
-        table.insert(candidates, 4, { human_day, '' })
+        insert(candidates, 4, { human_day, '' })
       end
     end
   end
@@ -2013,7 +2030,7 @@ local function QueryLunarInfo(env, date)
     candidates[#candidates + 1] = { normal_date_info.text, '〔农历⇉公历〕' }
   end
   if leap_date_info then
-    candidates[#candidates + 1] = { leap_date_info.text .. '（闰）', '〔农历⇉公历〕' }
+    candidates[#candidates + 1] = { leap_date_info.text, '〔农历(闰)⇉公历〕' }
   end
 
   return candidates, status
@@ -2085,13 +2102,13 @@ local function buildSanfuCache(year)
   -- 初伏：10天
   for i = 0, 9 do
     local d = nextDayForSanfu(chufu_start, i)
-    cache[d] = string.format('初伏(%d)', i + 1)
+    cache[d] = format('初伏(%d)', i + 1)
   end
 
   -- 末伏：10天
   for i = 0, 9 do
     local d = nextDayForSanfu(mofu_start, i)
-    cache[d] = string.format('末伏(%d)', i + 1)
+    cache[d] = format('末伏(%d)', i + 1)
   end
 
   -- 中伏：从初伏结束次日到末伏开始前一天
@@ -2103,7 +2120,7 @@ local function buildSanfuCache(year)
   local zhongfu_days = 0
   while current <= zhongfu_end do
     zhongfu_days = zhongfu_days + 1
-    cache[current] = string.format('中伏(%d)', zhongfu_days)
+    cache[current] = format('中伏(%d)', zhongfu_days)
     current = nextDayForSanfu(current)
   end
 
@@ -2115,7 +2132,7 @@ end
 
 -- 主查询函数
 local function get_sanfu_info(yyyymmdd)
-  local year = string.sub(yyyymmdd, 1, 4)
+  local year = sub(yyyymmdd, 1, 4)
 
   -- 构建或获取缓存
   local cache = sanfu_cache[year] or buildSanfuCache(year)
@@ -2169,9 +2186,9 @@ local function get_shujiu_info(yyyymmdd)
     return nil
   end
 
-  local nine_index = math.floor(diff / 9) + 1
+  local nine_index = floor(diff / 9) + 1
   local day_index = diff % 9 + 1
-  return string.format('%s(%d)', names[nine_index], day_index)
+  return format('%s(%d)', names[nine_index], day_index)
 end
 
 -- 万象修改的新的农历倒计时模块
@@ -2182,7 +2199,7 @@ local function get_next_lunar_occurrence(month, day, is_leap, current_ymd)
   if not current_info then
     return nil
   end
-  local mmdd = string.format('%02d%02d', tonumber(month), tonumber(day))
+  local mmdd = format('%02d%02d', tonumber(month), tonumber(day))
   for lunar_year = current_info.lunar_year, math.min(current_info.lunar_year + 2, 2100) do
     local target = LunarToGregorianInfo(tostring(lunar_year) .. mmdd, is_leap)
     if target and target.ymd >= current_ymd then
@@ -2260,7 +2277,7 @@ local function get_nth_weekday(year, month, weekday, n)
   if not is_valid_gregorian_date(year, month, day) then
     return nil
   end
-  return string.format('%04d%02d%02d', year, month, day)
+  return format('%04d%02d%02d', year, month, day)
 end
 
 local function get_last_weekday(year, month, weekday)
@@ -2271,7 +2288,7 @@ local function get_last_weekday(year, month, weekday)
   local max_day = days_in_gregorian_month(year, month)
   local last_wday = gregorian_weekday(year, month, max_day)
   local day = max_day - ((last_wday - target) % 7)
-  return string.format('%04d%02d%02d', year, month, day)
+  return format('%04d%02d%02d', year, month, day)
 end
 
 local function days_until(target_date, current_date)
@@ -2284,7 +2301,7 @@ local function next_fixed_solar_occurrence(mmdd, current_ymd)
   local current_year = tonumber(current_ymd:sub(1, 4))
   for year = current_year, current_year + 1 do
     local month, day = tonumber(mmdd:sub(1, 2)), tonumber(mmdd:sub(3, 4))
-    local target = string.format('%04d%02d%02d', year, month, day)
+    local target = format('%04d%02d%02d', year, month, day)
     if is_valid_gregorian_date(year, month, day) and target >= current_ymd then
       return { ymd = target, year = year, month = month, day = day, days = days_until(target, current_ymd) }
     end
@@ -2389,7 +2406,7 @@ local function get_upcoming_holidays(now_ts)
     upcoming_holidays[#upcoming_holidays + 1] = { '清明节', format_gregorian_cn(y, m, d), qingming.days }
   end
 
-  table.sort(upcoming_holidays, function(a, b)
+  sort(upcoming_holidays, function(a, b)
     if a[3] == b[3] then
       return a[1] < b[1]
     end
@@ -2524,25 +2541,25 @@ end
 
 local function format_utc_offset(offset)
   local sign = offset >= 0 and '+' or '-'
-  local abs = math.abs(offset)
-  local hour = math.floor(abs)
-  local min = math.floor((abs - hour) * 60 + 0.5)
-  return string.format('UTC%s%02d:%02d', sign, hour, min)
+  local offset_abs = abs(offset)
+  local hour = floor(offset_abs)
+  local min = floor((offset_abs - hour) * 60 + 0.5)
+  return format('UTC%s%02d:%02d', sign, hour, min)
 end
 
 local function format_beijing_diff(offset)
   local diff = offset - 8
-  if math.abs(diff) < 1e-9 then
+  if abs(diff) < 1e-9 then
     return '同频'
   end
   local sign = diff > 0 and '+' or '-'
-  local abs = math.abs(diff)
-  local hour = math.floor(abs)
-  local min = math.floor((abs - hour) * 60 + 0.5)
+  local diff_abs = abs(diff)
+  local hour = floor(diff_abs)
+  local min = floor((diff_abs - hour) * 60 + 0.5)
   if min == 0 then
     return '北京' .. sign .. tostring(hour)
   end
-  return string.format('北京%s%d:%02d', sign, hour, min)
+  return format('北京%s%d:%02d', sign, hour, min)
 end
 
 local function local_utc_offset()
@@ -2568,7 +2585,7 @@ local function translator(input, seg, env)
   if input:sub(1, 1) == 'N' then
     local n = input:sub(2)
     local len = #n
-    local only_digits = (n:match('^%d*$') ~= nil)
+    local only_digits = n:match('^%d*$') ~= nil
     local ndate_mode = (only_digits and len >= 1 and len <= 8)
     local diff_left, diff_right = n:match('^(%d%d%d%d%d%d%d%d)%-(%d*)$')
     local date_diff_mode = diff_left ~= nil and #diff_right <= 8
@@ -2590,7 +2607,7 @@ local function translator(input, seg, env)
           tonumber(diff_right:sub(1, 4)), tonumber(diff_right:sub(5, 6)), tonumber(diff_right:sub(7, 8))
 
         if is_valid_gregorian_date(y1, m1, d1) and is_valid_gregorian_date(y2, m2, d2) then
-          local diff = math.abs(gregorian_ordinal(y2, m2, d2) - gregorian_ordinal(y1, m1, d1))
+          local diff = abs(gregorian_ordinal(y2, m2, d2) - gregorian_ordinal(y1, m1, d1))
           generate_candidates(input, 'shijian', seg, { { tostring(diff) .. '天', '〔日期差〕' } })
         else
           set_segment_prompt(context, ' 〔日期不存在〕')
@@ -2615,13 +2632,13 @@ local function translator(input, seg, env)
           -- 合法 → 产出候选并结束
           set_segment_prompt(context, ' 〔' .. yr .. '年' .. '〕')
 
-          local mm_str = string.format('%02d', mm)
-          local dd_str = string.format('%02d', dd)
+          local mm_str = format('%02d', mm)
+          local dd_str = format('%02d', dd)
           local date_str = yr .. mm_str .. dd_str .. os.date('%H')
           local lunar = QueryLunarInfo(env, date_str)
 
           local candidates = {
-            { string.format('%d月%d日', mm, dd), '〔日期〕' },
+            { format('%d月%d日', mm, dd), '〔日期〕' },
           }
           if #lunar > 0 then
             for _, cand in ipairs(lunar) do
@@ -2683,9 +2700,9 @@ local function translator(input, seg, env)
   if shijian_keys_config then
     for i = 0, shijian_keys_config.size - 1 do
       local key = shijian_keys_config:get_value_at(i).value
-      local key_length = string.len(key)
-      if string.sub(input, 1, key_length) == key then
-        command = string.sub(input, key_length + 1)
+      local key_length = #key
+      if sub(input, 1, key_length) == key then
+        command = sub(input, key_length + 1)
         break
       end
     end
@@ -2705,9 +2722,9 @@ local function translator(input, seg, env)
   if command == 'rq' or command == '77' then
     local now_ts = os.time()
     local now = os.date('*t', now_ts)
-    local num_year = string.format(' 〔%03d/%d〕', now.yday, IsLeap(now.year))
+    local num_year = format(' 〔%03d/%d〕', now.yday, year_days(now.year))
     local candidates = {
-      { string.format('%d年%d月%d日', now.year, now.month, now.day), '〔日期〕' },
+      { format('%d年%d月%d日', now.year, now.month, now.day), '〔日期〕' },
       { os.date('%Y-%m-%d', now_ts), '〔日期〕' },
       { CnDate_translator(os.date('%Y%m%d', now_ts)), '〔日期〕' },
       { os.date('%Y/%m/%d', now_ts), '〔日期〕' },
@@ -2726,7 +2743,7 @@ local function translator(input, seg, env)
 
   if is_today or pending_num or finished_num then
     if pending_num then
-      local hint = string.format('差值%s天 (从前按 -/o，未来按 +/p/=)', pending_num)
+      local hint = format('差值%s天 (从前按 -/o，未来按 +/p/=)', pending_num)
       generate_candidates(input, 'rc', seg, { { hint, '等待输入...' } })
       return
     end
@@ -2747,12 +2764,12 @@ local function translator(input, seg, env)
     -- stylua: ignore
     local target_ts = os.time({ year = ty, month = tm, day = td, hour = now.hour, min = now.min, sec = now.sec, isdst = nil })
     local target_dt = os.date('*t', target_ts)
-    local num_year = string.format(' 〔%03d/%d〕', target_dt.yday, IsLeap(target_dt.year))
+    local num_year = format(' 〔%03d/%d〕', target_dt.yday, year_days(target_dt.year))
     local ymd = os.date('%Y%m%d', target_ts)
     local ymdh = os.date('%Y%m%d%H', target_ts)
     local hour = os.date('%H', target_ts)
     local candidates = {
-      { string.format('%d年%d月%d日', target_dt.year, target_dt.month, target_dt.day), '〔日期〕' },
+      { format('%d年%d月%d日', target_dt.year, target_dt.month, target_dt.day), '〔日期〕' },
       { os.date('%Y-%m-%d', target_ts), '〔日期〕' },
       { Date2LunarDate(ymd) .. GetLunarSichen(hour, 1), '〔公历⇉农历〕' },
       { os.date('%Y/%m/%d', target_ts), '〔日期〕' },
@@ -2763,7 +2780,7 @@ local function translator(input, seg, env)
     }
     local leapDate = LunarToGregorianInfo(ymd, true)
     if leapDate then
-      candidates[#candidates + 1] = { leapDate.text .. '（闰）', '〔农历⇉公历〕' }
+      candidates[#candidates + 1] = { leapDate.text, '〔农历(闰)⇉公历〕' }
     end
     generate_candidates(input, 'rc', seg, candidates)
     set_segment_prompt(context, num_year)
@@ -2779,8 +2796,8 @@ local function translator(input, seg, env)
       { os.date('%H:%M'), '〔时间〕' },
       { os.date('%H:%M:%S'), '〔时间〕' },
       { format_Time(now_ts) .. os.date('%I:%M', now_ts), '〔时间〕' },
-      { string.format('%d点%d分', now.hour, now.min), '〔时间〕' },
-      { string.format('%d时%d分%d秒', now.hour, now.min, now.sec), '〔时间〕' },
+      { format('%d点%d分', now.hour, now.min), '〔时间〕' },
+      { format('%d时%d分%d秒', now.hour, now.min, now.sec), '〔时间〕' },
       { sichen, '〔时间〕' },
     }
     generate_candidates(input, 'sj', seg, candidates)
@@ -2792,12 +2809,12 @@ local function translator(input, seg, env)
     local now = os.time()
     local candidates = {}
     local utc_tab = os.date('!*t', now)
-    candidates[#candidates + 1] = { string.format('%02d:%02d', utc_tab.hour, utc_tab.min), 'UTC (世界标准时间)' }
+    candidates[#candidates + 1] = { format('%02d:%02d', utc_tab.hour, utc_tab.min), 'UTC (世界标准时间)' }
 
     local local_tab = os.date('*t', now)
     local local_offset = local_utc_offset()
     candidates[#candidates + 1] = {
-      string.format('%02d:%02d', local_tab.hour, local_tab.min),
+      format('%02d:%02d', local_tab.hour, local_tab.min),
       'Local (' .. format_utc_offset(local_offset) .. ')',
     }
     local bj_ymd = os.date('!%Y%m%d', now + 8 * 3600)
@@ -2813,14 +2830,8 @@ local function translator(input, seg, env)
         day_hint = ' [明天]'
       end
       local dst_hint = dst and ', DST' or ''
-      local comment = string.format(
-        '%s (%s%s, %s)%s',
-        zone.name,
-        format_utc_offset(offset),
-        dst_hint,
-        format_beijing_diff(offset),
-        day_hint
-      )
+      local comment =
+        format('%s (%s%s, %s)%s', zone.name, format_utc_offset(offset), dst_hint, format_beijing_diff(offset), day_hint)
       candidates[#candidates + 1] = { target_str, comment }
     end
     generate_candidates(input, 'utc', seg, candidates)
@@ -2845,9 +2856,9 @@ local function translator(input, seg, env)
     local now = os.date('*t', now_ts)
     local candidates = {
       -- stylua: ignore
-      { string.format('%d年%d月%d日 %d时%d分%d秒', now.year, now.month, now.day, now.hour, now.min, now.sec), '〔日期&时间〕' },
+      { format('%d年%d月%d日 %d时%d分%d秒', now.year, now.month, now.day, now.hour, now.min, now.sec), '〔日期&时间〕' },
       { os.date('%Y-%m-%d %H:%M:%S', now_ts), '〔日期&时间〕' },
-      { os.date('%Y-%m-%d｜%j/' .. IsLeap(os.date('%Y'))), '〔日期&时间〕' },
+      { os.date('%Y-%m-%d｜%j/' .. year_days(os.date('%Y'))), '〔日期&时间〕' },
     }
     generate_candidates(input, 'dt', seg, candidates)
     return
@@ -2888,7 +2899,7 @@ local function translator(input, seg, env)
     }
     local leapDate = LunarToGregorianInfo(ymd, true)
     if leapDate then
-      candidates[#candidates + 1] = { leapDate.text .. '（闰）', '〔农历⇉公历〕' }
+      candidates[#candidates + 1] = { leapDate.text, '〔农历(闰)⇉公历〕' }
     end
     generate_candidates(input, 'nl', seg, candidates)
     set_segment_prompt(context, year)
@@ -2943,12 +2954,12 @@ local function translator(input, seg, env)
           if diff == 0 then
             days_diff = '〔今天〕'
           else
-            days_diff = string.format('〔< %d 天〕', diff)
+            days_diff = format('〔< %d 天〕', diff)
           end
-          table.insert(candidates, { formatted_jq, days_diff })
+          candidates[#candidates + 1] = { formatted_jq, days_diff }
         end
       else
-        table.insert(candidates, { jq, '' }) -- 如果解析失败，保持原样
+        candidates[#candidates + 1] = { jq, '' } -- 如果解析失败，保持原样
       end
     end
     generate_candidates(input, 'jq', seg, candidates)
@@ -2967,12 +2978,12 @@ local function translator(input, seg, env)
       local _, month, day = holiday[2]:match('^(%d+)年(%d+)月(%d+)日')
       -- 格式化为 'mm月dd日'
       if month and day then
-        local formatted_date = string.format('%02d月%02d日', tonumber(month), tonumber(day))
+        local formatted_date = format('%02d月%02d日', tonumber(month), tonumber(day))
         -- 输出格式：节日名称（格式化后的公历日期） 还有多少天
-        local holiday_summary = string.format('%s (%s)', holiday[1], formatted_date, holiday[3])
-        local holiday_diff = string.format('〔< %d 天〕', holiday[3]) -- 差值显示到注释里面
+        local holiday_summary = format('%s (%s)', holiday[1], formatted_date, holiday[3])
+        local holiday_diff = format('〔< %d 天〕', holiday[3]) -- 差值显示到注释里面
         -- 将节日信息加入候选项列表
-        table.insert(candidates, { holiday_summary, holiday_diff })
+        candidates[#candidates + 1] = { holiday_summary, holiday_diff }
       end
     end
     generate_candidates(input, 'jr', seg, candidates)
@@ -2992,7 +3003,7 @@ local function translator(input, seg, env)
     local _, week_of_year = iso_week_number(year, month, day)
     local week_of_month = math.ceil(day / 7)
 
-    local days_in_year = IsLeap(year)
+    local days_in_year = year_days(year)
     local year_progress = (day_of_year / days_in_year) * 100
     local week_day_str = chinese_weekday2(date_table.wday - 1)
     local lunar_info_str = Date2LunarDate(current_ymd)
@@ -3018,8 +3029,8 @@ local function translator(input, seg, env)
       if diff_days == 0 then
         zero_jieqi = jieqi:match('^(%S+)') -- 记录今天的节气
       elseif diff_days > 0 then
-        table.insert(upcoming_jqs, jieqi)
-        table.insert(jieqi_days, diff_days)
+        insert(upcoming_jqs, jieqi)
+        insert(jieqi_days, diff_days)
         if #upcoming_jqs >= 2 then
           break -- 已经拿到 2 个未来的节气，停止循环
         end
@@ -3028,8 +3039,8 @@ local function translator(input, seg, env)
 
     -- 防御性兜底：万一后面没有足够的节气，用未知填充，彻底杜绝 nil 报错
     while #upcoming_jqs < 2 do
-      table.insert(upcoming_jqs, '未知节气')
-      table.insert(jieqi_days, 0)
+      insert(upcoming_jqs, '未知节气')
+      insert(jieqi_days, 0)
     end
 
     -- 获取节日数据
@@ -3041,12 +3052,12 @@ local function translator(input, seg, env)
     for i = 1, #upcoming_holidays do
       local holiday = upcoming_holidays[i]
       if holiday[3] == 0 then
-        table.insert(zero_holidays, holiday[1]) -- 记录今天的节日
+        insert(zero_holidays, holiday[1]) -- 记录今天的节日
       elseif holiday[3] > 0 then
         local hy, hm, hd = holiday[2]:match('^(%d+)年(%d+)月(%d+)日')
         if hy then
-          local formatted_date = string.format('%04d-%02d-%02d', tonumber(hy), tonumber(hm), tonumber(hd))
-          table.insert(holiday_data, { holiday[1], formatted_date, holiday[3] })
+          local formatted_date = format('%04d-%02d-%02d', tonumber(hy), tonumber(hm), tonumber(hd))
+          insert(holiday_data, { holiday[1], formatted_date, holiday[3] })
           if #holiday_data >= 2 then
             break -- 已经拿到 2 个未来的节日，停止循环
           end
@@ -3057,12 +3068,12 @@ local function translator(input, seg, env)
     -- 将今天的多个节日拼接（例如 '龙抬头 春分'）
     local zero_holiday_str = nil
     if #zero_holidays > 0 then
-      zero_holiday_str = table.concat(zero_holidays, ' ')
+      zero_holiday_str = concat(zero_holidays, ' ')
     end
 
     -- 防御性兜底：万一节日不足2个
     while #holiday_data < 2 do
-      table.insert(holiday_data, { '无', '未知', 0 })
+      insert(holiday_data, { '无', '未知', 0 })
     end
 
     -- 获取三伏天
@@ -3070,18 +3081,18 @@ local function translator(input, seg, env)
     local shujiu = get_shujiu_info(current_ymd)
     local today_items = {}
     if zero_holiday_str then
-      table.insert(today_items, zero_holiday_str)
+      insert(today_items, zero_holiday_str)
     end
     if zero_jieqi then
-      table.insert(today_items, zero_jieqi)
+      insert(today_items, zero_jieqi)
     end
     if sanfu then
-      table.insert(today_items, sanfu)
+      insert(today_items, sanfu)
     end
     if shujiu then
-      table.insert(today_items, shujiu)
+      insert(today_items, shujiu)
     end
-    local today_info = table.concat(today_items, ' ')
+    local today_info = concat(today_items, ' ')
 
     -- 生成问候语
     local function get_greeting()
@@ -3104,9 +3115,9 @@ local function translator(input, seg, env)
     local function generate_progress_bar(percentage)
       percentage = math.min(100, math.max(0, percentage))
       local total_blocks = 10
-      local filled_blocks = math.floor((percentage / 100) * total_blocks + 0.5)
+      local filled_blocks = floor((percentage / 100) * total_blocks + 0.5)
       local empty_blocks = total_blocks - filled_blocks
-      return string.rep('▓', filled_blocks) .. string.rep('▒', empty_blocks) .. string.format(' %.1f%%', percentage)
+      return string.rep('▓', filled_blocks) .. string.rep('▒', empty_blocks) .. format(' %.1f%%', percentage)
     end
     local progress_bar = generate_progress_bar(year_progress)
 
@@ -3119,26 +3130,26 @@ local function translator(input, seg, env)
     -- 处理周数显示的逻辑 (防止年底显示第1周造成的困惑)
     local week_info_str = ''
     if week_of_year == 1 and month == 12 then -- 如果是12月显示的第1周，说明是明年的ISO周
-      week_info_str = string.format('◈ 下年第01周，本月第[ %d ]周', week_of_month)
+      week_info_str = format('◈ 下年第01周，本月第[ %d ]周', week_of_month)
     else
-      week_info_str = string.format('◈ 本年第[ %d ]周，本月第[ %d ]周', week_of_year, week_of_month)
+      week_info_str = format('◈ 本年第[ %d ]周，本月第[ %d ]周', week_of_year, week_of_month)
     end
 
     local zwsp = '\226\128\139'
     -- stylua: ignore
-    local summary = string.format('※嗨，我是你的小助手，%s', greeting) .. zwsp .. '\n' .. line .. zwsp .. '\n'
-      .. string.format('☉ 今天是：%s', today_info) .. zwsp .. '\n'
-      .. string.format('☉ %d年%d月%d日 %s', year, month, day, week_day_str) .. zwsp .. '\n'
-      .. string.format('☉ 农历：%s', lunar_info_str) .. zwsp .. '\n' .. line .. zwsp .. '\n'
-      .. string.format('◉ %d进度：', year) .. zwsp .. '\n'
-      .. string.format('◈%s', progress_bar) .. zwsp .. '\n'
-      .. string.format('%s', week_info_str) .. zwsp .. '\n'
-      .. string.format('◈ 今岁第[ %d ]天 (余 %d 天)', day_of_year, days_in_year - day_of_year) .. zwsp .. '\n' .. line .. zwsp .. '\n'
-      .. string.format('◉ 倒数日：') .. zwsp .. '\n'
-      .. string.format('◈ %s %s < [ %d ]天', holiday_data[1][1], holiday_data[1][2], holiday_data[1][3]) .. zwsp .. '\n'
-      .. string.format('◈ %s %s < [ %d ]天', holiday_data[2][1], holiday_data[2][2], holiday_data[2][3]) .. zwsp .. '\n'
-      .. string.format('◈ %s < [ %d ]天', upcoming_jqs[1], jieqi_days[1]) .. zwsp .. '\n'
-      .. string.format('◈ %s < [ %d ]天', upcoming_jqs[2], jieqi_days[2])
+    local summary = format('※%s', greeting) .. zwsp .. '\n' .. line .. zwsp .. '\n'
+      .. format('☉ 今天是：%s', today_info) .. zwsp .. '\n'
+      .. format('☉ %d年%d月%d日 %s', year, month, day, week_day_str) .. zwsp .. '\n'
+      .. format('☉ 农历：%s', lunar_info_str) .. zwsp .. '\n' .. line .. zwsp .. '\n'
+      .. format('◉ %d进度：', year) .. zwsp .. '\n'
+      .. format('◈%s', progress_bar) .. zwsp .. '\n'
+      .. format('%s', week_info_str) .. zwsp .. '\n'
+      .. format('◈ 今岁第[ %d ]天 (余 %d 天)', day_of_year, days_in_year - day_of_year) .. zwsp .. '\n' .. line .. zwsp .. '\n'
+      .. format('◉ 倒数日：') .. zwsp .. '\n'
+      .. format('◈ %s %s < [ %d ]天', holiday_data[1][1], holiday_data[1][2], holiday_data[1][3]) .. zwsp .. '\n'
+      .. format('◈ %s %s < [ %d ]天', holiday_data[2][1], holiday_data[2][2], holiday_data[2][3]) .. zwsp .. '\n'
+      .. format('◈ %s < [ %d ]天', upcoming_jqs[1], jieqi_days[1]) .. zwsp .. '\n'
+      .. format('◈ %s < [ %d ]天', upcoming_jqs[2], jieqi_days[2])
 
     local candidates = { { summary, '' } }
     generate_candidates(input, 'day', seg, candidates)
@@ -3146,4 +3157,5 @@ local function translator(input, seg, env)
   end
   segment.tags = segment.tags - Set({ 'shijian' })
 end
+
 return translator
